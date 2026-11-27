@@ -16,7 +16,6 @@ import {
   LogOut,
   Menu,
   X,
-  ArrowUpRight,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 
@@ -87,55 +86,65 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Mobile Top Bar */}
-      <div className="md:hidden flex items-center justify-between px-5 py-4 bg-surface border-b border-ink-subtle sticky top-0 z-40">
-        <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-accent font-serif font-bold text-lg">
-            F
+      {/* Tablet & Mobile Top Header Bar (active below lg: 1024px) */}
+      <div className="lg:hidden flex items-center justify-between px-5 py-4 bg-surface border-b border-ink-subtle sticky top-0 z-40">
+        <div className="flex items-center space-x-3">
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-accent font-serif font-bold text-base shadow-sm">
+            2031
           </div>
           <div>
-            <div className="font-serif font-bold text-primary text-sm leading-tight">Freedom 2031</div>
-            <div className="text-[10px] tracking-wider text-ink-secondary uppercase">Command Center</div>
+            <div className="font-serif font-bold text-primary text-sm leading-tight">My Freedom Dashboard</div>
+            <div className="text-[10px] tracking-wider text-ink-secondary uppercase">Personal Command Center</div>
           </div>
         </div>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-lg text-ink-main hover:bg-background transition"
-          aria-label="Toggle menu"
+          className="p-2 rounded-xl text-ink-main hover:bg-background border border-ink-subtle/70 transition flex items-center space-x-1.5"
+          aria-label="Toggle navigation"
         >
           {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          <span className="text-xs font-semibold text-primary hidden sm:inline">Menu</span>
         </button>
       </div>
 
-      {/* Mobile Drawer Backdrop */}
+      {/* Drawer Backdrop for iPad & Mobile */}
       {mobileMenuOpen && (
         <div
-          className="md:hidden fixed inset-0 bg-ink-main/30 backdrop-blur-sm z-40"
+          className="lg:hidden fixed inset-0 bg-ink-main/40 backdrop-blur-sm z-40 transition-opacity"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Main Persistent Sidebar */}
+      {/* Main Persistent Sidebar (persistent on lg: 1024px+, drawer on iPad/Mobile) */}
       <aside
-        className={`fixed md:sticky top-0 left-0 z-50 h-screen w-72 bg-surface border-r border-ink-subtle flex flex-col justify-between transition-transform duration-300 ease-in-out md:translate-x-0 ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-surface border-r border-ink-subtle flex flex-col justify-between transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+          mobileMenuOpen ? "translate-x-0 shadow-elevated" : "-translate-x-full"
         }`}
       >
         <div>
           {/* Logo and Identity */}
           <div className="p-6 border-b border-ink-subtle/70">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-card text-accent font-serif font-bold text-xl">
-                2031
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-card text-accent font-serif font-bold text-xl">
+                  2031
+                </div>
+                <div>
+                  <h1 className="font-serif font-bold text-primary tracking-tight text-base leading-tight">
+                    My Freedom Dashboard
+                  </h1>
+                  <p className="text-xs text-ink-secondary tracking-wide uppercase font-medium mt-0.5">
+                    Five-Year Vision
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className="font-serif font-bold text-primary tracking-tight text-base leading-tight">
-                  My Freedom Dashboard
-                </h1>
-                <p className="text-xs text-ink-secondary tracking-wide uppercase font-medium mt-0.5">
-                  Five-Year Vision
-                </p>
-              </div>
+              {/* Close button on mobile/tablet drawer */}
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="lg:hidden p-1.5 rounded-lg text-ink-secondary hover:text-ink-main"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             {/* Target Badge */}

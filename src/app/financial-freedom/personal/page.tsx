@@ -197,57 +197,65 @@ export default function PersonalFinancePage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-5">
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Personal Income</span>
-            <Wallet size={16} className="text-status-success" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Personal Income</span>
+              <Wallet size={16} className="text-status-success" />
+            </div>
+            <div className="text-xl sm:text-2xl font-serif font-bold text-status-success truncate">
+              {formatCurrency(summary.personalIncome, "USD")}
+            </div>
           </div>
-          <div className="text-2xl font-serif font-bold text-status-success">
-            {formatCurrency(summary.personalIncome, "USD")}
-          </div>
-          <div className="text-[11px] text-ink-secondary mt-2">
+          <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             {formatCurrency(summary.totalTransferredToPersonal, "USD")} from business draw
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Living Expenses</span>
-            <TrendingDown size={16} className="text-status-danger" />
+        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Living Expenses</span>
+              <TrendingDown size={16} className="text-status-danger" />
+            </div>
+            <div className="text-xl sm:text-2xl font-serif font-bold text-ink-main truncate">
+              {formatCurrency(summary.personalExpenses, "USD")}
+            </div>
           </div>
-          <div className="text-2xl font-serif font-bold text-ink-main">
-            {formatCurrency(summary.personalExpenses, "USD")}
-          </div>
-          <div className="text-[11px] text-ink-secondary mt-2">
+          <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             Housing, living & wellness costs
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Savings & Reserves</span>
-            <PiggyBank size={16} className="text-accent" />
+        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Savings & Reserves</span>
+              <PiggyBank size={16} className="text-accent" />
+            </div>
+            <div className="text-xl sm:text-2xl font-serif font-bold text-primary truncate">
+              {formatCurrency(summary.personalSavings, "USD")}
+            </div>
           </div>
-          <div className="text-2xl font-serif font-bold text-primary">
-            {formatCurrency(summary.personalSavings, "USD")}
-          </div>
-          <div className="text-[11px] text-ink-secondary mt-2">
+          <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             Dedicated travel & emergency runway
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-6 border border-accent/40 shadow-card bg-gradient-to-br from-surface to-accent-subtle/40">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary mb-2">
-            <span>Monthly Net Income</span>
-            <span className="font-mono text-[10px] bg-accent/20 text-accent-dark px-2 py-0.5 rounded-full font-bold">
-              {summary.targetProgressPercent}% of Goal
-            </span>
+        <div className="bg-surface rounded-2xl p-5 border border-accent/40 shadow-card bg-gradient-to-br from-surface to-accent-subtle/40 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary mb-2">
+              <span>Monthly Net</span>
+              <span className="font-mono text-[10px] bg-accent/20 text-accent-dark px-2 py-0.5 rounded-full font-bold">
+                {summary.targetProgressPercent}% of Goal
+              </span>
+            </div>
+            <div className="text-xl sm:text-2xl font-serif font-bold text-primary truncate">
+              {formatCurrency(summary.personalNetIncome, "USD")}
+            </div>
           </div>
-          <div className="text-2xl font-serif font-bold text-primary">
-            {formatCurrency(summary.personalNetIncome, "USD")}
-          </div>
-          <div className="text-[11px] text-ink-secondary mt-2">
+          <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             Target: US$10,000 / mo by Dec 2027
           </div>
         </div>

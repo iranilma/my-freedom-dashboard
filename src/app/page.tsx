@@ -94,19 +94,21 @@ export default function CommandCenterPage() {
       </div>
 
       {/* KPI Cards Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         {/* Personal Net Income Card */}
-        <div className="bg-surface rounded-2xl p-5 border border-accent/40 shadow-card bg-gradient-to-br from-surface to-accent-subtle/30">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-accent-dark mb-1">
-            <span>Personal Net Income</span>
-            <DollarSign size={16} />
-          </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-primary">
-            {formatCurrency(summary.personalNetIncome, "USD")}
+        <div className="bg-surface rounded-2xl p-5 border border-accent/40 shadow-card bg-gradient-to-br from-surface to-accent-subtle/30 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-accent-dark mb-1">
+              <span>Personal Net Income</span>
+              <DollarSign size={16} />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
+              {formatCurrency(summary.personalNetIncome, "USD")}
+            </div>
           </div>
           <div className="mt-3">
             <div className="flex justify-between text-[11px] font-semibold text-ink-secondary mb-1">
-              <span>Goal: US$10,000/mo</span>
+              <span>Goal: US$10k/mo</span>
               <span>{summary.targetProgressPercent}%</span>
             </div>
             <div className="w-full bg-background rounded-full h-2 overflow-hidden border border-ink-subtle/60">
@@ -119,45 +121,51 @@ export default function CommandCenterPage() {
         </div>
 
         {/* Business Revenue */}
-        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1">
-            <span>Business Revenue (USD)</span>
-            <TrendingUp size={16} className="text-status-success" />
+        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1">
+              <span>Business Revenue</span>
+              <TrendingUp size={16} className="text-status-success" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
+              {formatCurrency(summary.businessRevenue, "USD")}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-primary">
-            {formatCurrency(summary.businessRevenue, "USD")}
-          </div>
-          <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between">
+          <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between pt-2 border-t border-ink-subtle/50">
             <span>Net Profit:</span>
             <span className="font-bold text-primary">{formatCurrency(summary.businessProfit, "USD")}</span>
           </div>
         </div>
 
         {/* Personal Living Costs */}
-        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1">
-            <span>Personal Expenses</span>
-            <DollarSign size={16} className="text-status-danger" />
+        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1">
+              <span>Personal Expenses</span>
+              <DollarSign size={16} className="text-status-danger" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-ink-main truncate">
+              {formatCurrency(summary.personalExpenses, "USD")}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-ink-main">
-            {formatCurrency(summary.personalExpenses, "USD")}
-          </div>
-          <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between">
+          <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between pt-2 border-t border-ink-subtle/50">
             <span>Savings Reserved:</span>
             <span className="font-bold text-accent-dark">{formatCurrency(summary.personalSavings, "USD")}</span>
           </div>
         </div>
 
         {/* Pipeline & Clients */}
-        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1">
-            <span>Active Business Clients</span>
-            <Users size={16} className="text-primary" />
+        <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1">
+              <span>Active Business Clients</span>
+              <Users size={16} className="text-primary" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary">
+              {activeClients.length}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-primary">
-            {activeClients.length}
-          </div>
-          <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between">
+          <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between pt-2 border-t border-ink-subtle/50">
             <span>Open Pipeline Leads:</span>
             <span className="font-bold text-primary">{openLeads.length}</span>
           </div>

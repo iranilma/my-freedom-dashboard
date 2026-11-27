@@ -126,42 +126,48 @@ export default function BusinessFinancePage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Gross Revenue (USD)</span>
-            <TrendingUp size={16} className="text-status-success" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Gross Revenue (USD)</span>
+              <TrendingUp size={16} className="text-status-success" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
+              {formatCurrency(summary.businessRevenue, "USD")}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-primary">
-            {formatCurrency(summary.businessRevenue, "USD")}
-          </div>
-          <div className="text-xs text-ink-secondary mt-2 flex items-center space-x-1">
+          <div className="text-xs text-ink-secondary mt-2 flex items-center space-x-1 pt-2 border-t border-ink-subtle/50">
             <span>Aggregated across USD, GBP, THB</span>
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Operating Expenses</span>
-            <TrendingDown size={16} className="text-status-danger" />
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Operating Expenses</span>
+              <TrendingDown size={16} className="text-status-danger" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-ink-main truncate">
+              {formatCurrency(summary.businessExpenses, "USD")}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-ink-main">
-            {formatCurrency(summary.businessExpenses, "USD")}
-          </div>
-          <div className="text-xs text-ink-secondary mt-2">
+          <div className="text-xs text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             Software, tools, infrastructure & contractors
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card bg-gradient-to-br from-surface to-primary-subtle/30">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary mb-2">
-            <span>Net Business Profit</span>
-            <DollarSign size={16} className="text-accent" />
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card bg-gradient-to-br from-surface to-primary-subtle/30 sm:col-span-2 lg:col-span-1 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary mb-2">
+              <span>Net Business Profit</span>
+              <DollarSign size={16} className="text-accent" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
+              {formatCurrency(summary.businessProfit, "USD")}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-primary">
-            {formatCurrency(summary.businessProfit, "USD")}
-          </div>
-          <div className="text-xs text-ink-secondary mt-2">
+          <div className="text-xs text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             Eligible for owner draw & personal transfer
           </div>
         </div>

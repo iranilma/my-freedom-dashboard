@@ -90,42 +90,48 @@ export default function TravelExperiencesPage() {
       </div>
 
       {/* Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Total Travel Budget</span>
-            <Plane size={16} className="text-primary" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Total Travel Budget</span>
+              <Plane size={16} className="text-primary" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
+              {formatCurrency(totalBudgetUSD, "USD")}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-primary">
-            {formatCurrency(totalBudgetUSD, "USD")}
-          </div>
-          <div className="text-xs text-ink-secondary mt-2">
+          <div className="text-xs text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             Across {destinations.length} global journeys
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Saved in Travel Reserve</span>
-            <PiggyBank size={16} className="text-accent" />
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Saved in Travel Reserve</span>
+              <PiggyBank size={16} className="text-accent" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-accent-dark truncate">
+              {formatCurrency(totalSavedUSD, "USD")}
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-accent-dark">
-            {formatCurrency(totalSavedUSD, "USD")}
-          </div>
-          <div className="text-xs text-ink-secondary mt-2">
+          <div className="text-xs text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             Allocated from personal savings deposits
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-            <span>Funding Progress</span>
-            <Sparkles size={16} className="text-status-success" />
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card sm:col-span-2 lg:col-span-1 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
+              <span>Funding Progress</span>
+              <Sparkles size={16} className="text-status-success" />
+            </div>
+            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary">
+              {totalBudgetUSD > 0 ? Math.round((totalSavedUSD / totalBudgetUSD) * 100) : 0}%
+            </div>
           </div>
-          <div className="text-2xl md:text-3xl font-serif font-bold text-primary">
-            {totalBudgetUSD > 0 ? Math.round((totalSavedUSD / totalBudgetUSD) * 100) : 0}%
-          </div>
-          <div className="text-xs text-ink-secondary mt-2">
+          <div className="text-xs text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
             {formatCurrency(totalBudgetUSD - totalSavedUSD, "USD")} remaining to fund
           </div>
         </div>

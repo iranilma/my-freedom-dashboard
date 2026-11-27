@@ -110,19 +110,19 @@ export default function HomeLifestylePage() {
       </div>
 
       {/* Comparison Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {homes.map((h) => (
           <div
             key={h.id}
-            className="bg-surface rounded-2xl p-6 border border-ink-subtle shadow-card flex flex-col justify-between"
+            className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card flex flex-col justify-between"
           >
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-semibold text-accent-dark uppercase tracking-wider flex items-center space-x-1">
-                  <MapPin size={13} />
-                  <span>{h.country}</span>
+              <div className="flex items-center justify-between mb-3 gap-2">
+                <span className="text-xs font-semibold text-accent-dark uppercase tracking-wider flex items-center space-x-1 truncate">
+                  <MapPin size={13} className="flex-shrink-0" />
+                  <span className="truncate">{h.country}</span>
                 </span>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                <span className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase whitespace-nowrap ${
                   h.comparisonStatus === "top_choice"
                     ? "bg-accent-subtle text-accent-dark border border-accent/30"
                     : "bg-background text-ink-secondary border border-ink-subtle"
@@ -131,25 +131,25 @@ export default function HomeLifestylePage() {
                 </span>
               </div>
 
-              <h3 className="font-serif font-bold text-primary text-xl mb-1">{h.city}</h3>
-              <p className="text-xs text-ink-secondary mb-4 leading-relaxed">
+              <h3 className="font-serif font-bold text-primary text-lg sm:text-xl mb-1 leading-snug">{h.city}</h3>
+              <p className="text-xs text-ink-secondary mb-4 leading-relaxed line-clamp-3">
                 {h.lifestyleDescription}
               </p>
 
-              <div className="space-y-2 p-3.5 rounded-xl bg-background border border-ink-subtle/80 text-xs mb-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-ink-secondary">Est. Monthly Living Cost:</span>
-                  <span className="font-bold font-mono text-primary text-sm">
+              <div className="space-y-2 p-3 sm:p-3.5 rounded-xl bg-background border border-ink-subtle/80 text-xs mb-4">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-ink-secondary text-[11px] sm:text-xs">Est. Monthly Living Cost:</span>
+                  <span className="font-bold font-mono text-primary text-xs sm:text-sm whitespace-nowrap">
                     {formatCurrency(h.estimatedMonthlyLivingCost, h.currency)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-[11px] gap-2">
                   <span className="text-ink-secondary">Climate:</span>
-                  <span className="font-medium text-ink-main">{h.climatePreference}</span>
+                  <span className="font-medium text-ink-main truncate text-right">{h.climatePreference}</span>
                 </div>
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-[11px] gap-2">
                   <span className="text-ink-secondary">Environment:</span>
-                  <span className="font-medium text-ink-main capitalize">{h.preferredEnvironment}</span>
+                  <span className="font-medium text-ink-main capitalize truncate text-right">{h.preferredEnvironment}</span>
                 </div>
               </div>
             </div>
