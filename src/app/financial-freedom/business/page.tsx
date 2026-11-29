@@ -217,7 +217,7 @@ export default function BusinessFinancePage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
@@ -248,7 +248,7 @@ export default function BusinessFinancePage() {
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card bg-gradient-to-br from-surface to-primary-subtle/30 sm:col-span-2 lg:col-span-1 flex flex-col justify-between">
+        <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card bg-gradient-to-br from-surface to-primary-subtle/30 sm:col-span-2 xl:col-span-1 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary mb-2">
               <span>Net Business Profit</span>

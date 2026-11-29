@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { MoreVertical, Edit2, Archive, Trash2, Eye, Ban } from "lucide-react";
 
 export interface ActionMenuItem {
@@ -31,19 +32,81 @@ export function RecordActionMenu({
   customItems,
 }: RecordActionMenuProps) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number; placement: "top" | "bottom" }>({
+    top: 0,
+    left: 0,
+    placement: "bottom",
+  });
+
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const updatePosition = () => {
+    if (!buttonRef.current) return;
+    const rect = buttonRef.current.getBoundingClientRect();
+    const menuWidth = 180;
+    const estimatedHeight = 190;
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const placeAbove = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+
+    let left = rect.right - menuWidth;
+    if (left < 12) left = 12;
+    if (left + menuWidth > window.innerWidth - 12) {
+      left = window.innerWidth - menuWidth - 12;
+    }
+
+    const top = placeAbove ? rect.top - 6 : rect.bottom + 6;
+
+    setPosition({
+      top,
+      left,
+      placement: placeAbove ? "top" : "bottom",
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+
+    updatePosition();
+
     const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        buttonRef.current &&
+        !buttonRef.current.contains(target)
+      ) {
         setOpen(false);
       }
     };
-    if (open) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    const handleScrollOrResize = () => {
+      setOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
+
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
     };
   }, [open]);
 
@@ -75,11 +138,13 @@ export function RecordActionMenu({
   if (items.length === 0) return null;
 
   return (
-    <div className="relative inline-block text-left" ref={menuRef}>
+    <div className="relative inline-block text-left">
       <button
+        ref={buttonRef}
+        type="button"
         onClick={(e) => {
           e.stopPropagation();
-          setOpen(!open);
+          setOpen((prev) => !prev);
         }}
         className="p-1.5 rounded-lg text-ink-secondary hover:text-ink-main hover:bg-background border border-transparent hover:border-ink-subtle transition"
         aria-label="Actions"
@@ -87,36 +152,48 @@ export function RecordActionMenu({
         <MoreVertical size={15} />
       </button>
 
-      {open && (
-        <div className="absolute right-0 mt-1 w-44 rounded-xl bg-surface border border-ink-subtle shadow-dropdown py-1 z-30 animate-in fade-in zoom-in-95 duration-100">
-          {items.map((item, idx) => {
-            const Icon = item.icon;
-            const isDanger = item.variant === "danger";
-            const isWarning = item.variant === "warning";
-            return (
-              <button
-                key={idx}
-                disabled={item.disabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  item.onClick();
-                }}
-                className={`w-full flex items-center space-x-2.5 px-3 py-2 text-xs font-medium transition text-left ${
-                  isDanger
-                    ? "text-status-danger hover:bg-status-danger/10"
-                    : isWarning
-                    ? "text-status-warning hover:bg-status-warning/10"
-                    : "text-ink-main hover:bg-background"
-                } disabled:opacity-40`}
-              >
-                {Icon && <Icon size={14} className="flex-shrink-0" />}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {open &&
+        mounted &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: "fixed",
+              top: `${position.top}px`,
+              left: `${position.left}px`,
+              transform: position.placement === "top" ? "translateY(-100%)" : "none",
+            }}
+            className="w-44 rounded-xl bg-surface border border-ink-subtle shadow-dropdown py-1 z-[9999] animate-in fade-in zoom-in-95 duration-100"
+          >
+            {items.map((item, idx) => {
+              const Icon = item.icon;
+              const isDanger = item.variant === "danger";
+              const isWarning = item.variant === "warning";
+              return (
+                <button
+                  key={idx}
+                  disabled={item.disabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpen(false);
+                    item.onClick();
+                  }}
+                  className={`w-full flex items-center space-x-2.5 px-3 py-2 text-xs font-medium transition text-left ${
+                    isDanger
+                      ? "text-status-danger hover:bg-status-danger/10"
+                      : isWarning
+                      ? "text-status-warning hover:bg-status-warning/10"
+                      : "text-ink-main hover:bg-background"
+                  } disabled:opacity-40`}
+                >
+                  {Icon && <Icon size={14} className="flex-shrink-0" />}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

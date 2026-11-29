@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { DataRepository } from "@/services/dataRepository";
+import { fxEngine } from "@/services/currencyEngine";
 import { Lead, Client, ServicePackage, CurrencyCode } from "@/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import {
@@ -108,6 +109,7 @@ export default function BusinessSalesPage() {
     paymentStatus: "current" as Client["paymentStatus"],
     recurringSupportPackage: "Business Care ($249/mo)",
     retainerAmount: "249",
+    retainerCurrency: "USD" as CurrencyCode,
     billingFrequency: "monthly" as Client["billingFrequency"],
     notes: "",
   });
@@ -255,6 +257,7 @@ export default function BusinessSalesPage() {
       paymentStatus: "current",
       recurringSupportPackage: "Business Care ($249/mo)",
       retainerAmount: "249",
+      retainerCurrency: lead.currency || "USD",
       billingFrequency: "monthly",
       notes: `Converted from lead: ${lead.notes || ""}`,
     });
@@ -282,6 +285,7 @@ export default function BusinessSalesPage() {
       paymentStatus: "current",
       recurringSupportPackage: "Business Care ($249/mo)",
       retainerAmount: "249",
+      retainerCurrency: "USD",
       billingFrequency: "monthly",
       notes: "",
     });
@@ -304,6 +308,7 @@ export default function BusinessSalesPage() {
       paymentStatus: client.paymentStatus,
       recurringSupportPackage: client.recurringSupportPackage || "",
       retainerAmount: client.retainerAmount ? String(client.retainerAmount) : "",
+      retainerCurrency: client.retainerCurrency || client.currency || "USD",
       billingFrequency: client.billingFrequency || "monthly",
       notes: client.notes || "",
     });
@@ -329,6 +334,7 @@ export default function BusinessSalesPage() {
         paymentStatus: clientForm.paymentStatus,
         recurringSupportPackage: clientForm.recurringSupportPackage || undefined,
         retainerAmount: clientForm.retainerAmount ? parseFloat(clientForm.retainerAmount) : undefined,
+        retainerCurrency: clientForm.retainerCurrency,
         billingFrequency: clientForm.billingFrequency,
         notes: clientForm.notes.trim() || undefined,
       });
@@ -348,6 +354,7 @@ export default function BusinessSalesPage() {
         paymentStatus: clientForm.paymentStatus,
         recurringSupportPackage: clientForm.recurringSupportPackage || undefined,
         retainerAmount: clientForm.retainerAmount ? parseFloat(clientForm.retainerAmount) : undefined,
+        retainerCurrency: clientForm.retainerCurrency,
         billingFrequency: clientForm.billingFrequency,
         notes: clientForm.notes.trim() || undefined,
         isArchived: false,
@@ -460,14 +467,10 @@ export default function BusinessSalesPage() {
     return matchesSearch && matchesStatus;
   });
 
-  // Calculations for pipeline summary
-  const totalPipelineValue = leads
-    .filter((l) => l.status !== "lost" && !l.isArchived)
-    .reduce((sum, l) => sum + (l.estimatedOpportunityValue || 0), 0);
+  // Multi-Currency Pipeline & Retainers Valuation
+  const pipelineValuation = fxEngine.calculatePipelineValuation(leads);
+  const retainerValuation = fxEngine.calculateMonthlyRetainersValuation(clients);
   const activeClientsCount = clients.filter((c) => c.contractStatus === "active" && !c.isArchived).length;
-  const totalRetainerMonthly = clients
-    .filter((c) => c.contractStatus === "active" && !c.isArchived)
-    .reduce((sum, c) => sum + (c.retainerAmount || (c.recurringSupportPackage?.includes("249") ? 249 : 0)), 0);
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -506,37 +509,63 @@ export default function BusinessSalesPage() {
 
       {/* Overview Metric Cards (Responsive: 1 col mobile, 2 col tablet/iPad, 4 col desktop) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        {/* Card 1: Pipeline Value (Consolidated USD Equiv + Multi-currency Breakdown) */}
         <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider">
-            <span>Pipeline Value</span>
-            <DollarSign size={16} className="text-accent" />
-          </div>
-          <div className="my-2">
-            <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
-              ${totalPipelineValue.toLocaleString()}
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider mb-1">
+              <span>Pipeline Value</span>
+              <DollarSign size={16} className="text-accent" />
             </div>
-            <div className="text-xs text-ink-secondary mt-0.5">
-              Across {leads.filter((l) => !l.isArchived).length} qualified leads
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
+                {formatCurrency(pipelineValuation.consolidatedUsd, "USD")}
+              </div>
+              <div className="text-[11px] font-medium text-ink-secondary mt-0.5">
+                Pipeline Forecast (USD Equiv.) • {pipelineValuation.totalOpportunityCount} leads
+              </div>
+            </div>
+
+            {/* Currency Breakdown */}
+            <div className="flex flex-wrap gap-1.5 my-2.5">
+              {pipelineValuation.breakdown.GBP > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-background border border-ink-subtle text-[11px] font-semibold text-primary">
+                  GBP: £{pipelineValuation.breakdown.GBP.toLocaleString()}
+                </span>
+              )}
+              {pipelineValuation.breakdown.THB > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-background border border-ink-subtle text-[11px] font-semibold text-primary">
+                  THB: ฿{pipelineValuation.breakdown.THB.toLocaleString()}
+                </span>
+              )}
+              {pipelineValuation.breakdown.USD > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-background border border-ink-subtle text-[11px] font-semibold text-primary">
+                  USD: ${pipelineValuation.breakdown.USD.toLocaleString()}
+                </span>
+              )}
             </div>
           </div>
-          <div className="text-[11px] text-accent-dark font-medium pt-2 border-t border-ink-subtle/50">
-            Weighted toward 2027 net run rate
+          <div className="text-[10px] text-ink-secondary pt-2 border-t border-ink-subtle/50 flex flex-col gap-0.5">
+            <span>Rates: £1 = $1.285 • ฿1 = $0.029 (Verified Nov 2026)</span>
+            <span className="text-[9px] text-ink-muted">Unrealized opportunities — non-revenue</span>
           </div>
         </div>
 
+        {/* Card 2: Active Clients */}
         <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider">
-            <span>Active Clients</span>
-            <Users size={16} className="text-primary" />
-          </div>
-          <div className="my-2">
-            <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
-              {activeClientsCount}
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider mb-1">
+              <span>Active Clients</span>
+              <Users size={16} className="text-primary" />
             </div>
-            <div className="text-xs text-ink-secondary mt-0.5">
-              {clients.filter((c) => c.isArchived).length > 0
-                ? `+ ${clients.filter((c) => c.isArchived).length} archived`
-                : "Retainers & implementation"}
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
+                {activeClientsCount}
+              </div>
+              <div className="text-xs text-ink-secondary mt-0.5">
+                {clients.filter((c) => c.isArchived).length > 0
+                  ? `+ ${clients.filter((c) => c.isArchived).length} archived`
+                  : "Retainers & implementation"}
+              </div>
             </div>
           </div>
           <div className="text-[11px] text-status-success font-medium pt-2 border-t border-ink-subtle/50">
@@ -544,32 +573,60 @@ export default function BusinessSalesPage() {
           </div>
         </div>
 
+        {/* Card 3: Monthly Retainers (Consolidated USD Equiv + Breakdown) */}
         <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider">
-            <span>Monthly Retainers</span>
-            <Clock size={16} className="text-accent" />
-          </div>
-          <div className="my-2">
-            <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
-              ${totalRetainerMonthly.toLocaleString()}
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider mb-1">
+              <span>Monthly Retainers (MRR)</span>
+              <Clock size={16} className="text-accent" />
             </div>
-            <div className="text-xs text-ink-secondary mt-0.5">Predictable recurring cash flow</div>
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
+                {formatCurrency(retainerValuation.consolidatedUsdMonthly, "USD")}
+                <span className="text-xs font-sans font-normal text-ink-secondary ml-1">/ mo</span>
+              </div>
+              <div className="text-[11px] font-medium text-ink-secondary mt-0.5">
+                Monthly Recurring Revenue • {retainerValuation.activeRetainerCount} active
+              </div>
+            </div>
+
+            {/* Retainer Currency Breakdown */}
+            <div className="flex flex-wrap gap-1.5 my-2.5">
+              {retainerValuation.breakdown.GBP > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-background border border-ink-subtle text-[11px] font-semibold text-primary">
+                  GBP: £{retainerValuation.breakdown.GBP.toLocaleString()}/mo
+                </span>
+              )}
+              {retainerValuation.breakdown.USD > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-background border border-ink-subtle text-[11px] font-semibold text-primary">
+                  USD: ${retainerValuation.breakdown.USD.toLocaleString()}/mo
+                </span>
+              )}
+              {retainerValuation.breakdown.THB > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-background border border-ink-subtle text-[11px] font-semibold text-primary">
+                  THB: ฿{retainerValuation.breakdown.THB.toLocaleString()}/mo
+                </span>
+              )}
+            </div>
           </div>
-          <div className="text-[11px] text-ink-secondary font-medium pt-2 border-t border-ink-subtle/50">
-            Business Care & System Support
+          <div className="text-[10px] text-ink-secondary pt-2 border-t border-ink-subtle/50">
+            Normalized monthly • Rates: £1 = $1.285 • ฿1 = $0.029
           </div>
         </div>
 
+        {/* Card 4: Active Packages */}
         <div className="bg-surface rounded-2xl p-5 border border-ink-subtle shadow-card flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider">
-            <span>Active Packages</span>
-            <Sparkles size={16} className="text-accent" />
-          </div>
-          <div className="my-2">
-            <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
-              {services.filter((s) => s.isActive).length}
+          <div>
+            <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary uppercase tracking-wider mb-1">
+              <span>Active Packages</span>
+              <Sparkles size={16} className="text-accent" />
             </div>
-            <div className="text-xs text-ink-secondary mt-0.5">High-ticket solutions & retainers</div>
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
+                {services.filter((s) => s.isActive).length}
+              </div>
+              <div className="text-xs text-ink-secondary mt-0.5">High-ticket solutions & retainers</div>
+            </div>
           </div>
           <div className="text-[11px] text-primary font-medium pt-2 border-t border-ink-subtle/50">
             UK & International targeting
@@ -903,11 +960,13 @@ export default function BusinessSalesPage() {
                           {formatCurrency(client.contractValue, client.currency)}
                         </span>
                       </div>
-                      {client.recurringSupportPackage && (
+                      {(client.recurringSupportPackage || (client.retainerAmount && client.retainerAmount > 0)) && (
                         <div className="flex justify-between items-center">
                           <span className="text-ink-secondary">Monthly Retainer:</span>
                           <span className="font-semibold text-accent-dark">
-                            {client.recurringSupportPackage}
+                            {client.retainerAmount
+                              ? `${formatCurrency(client.retainerAmount, client.retainerCurrency || client.currency || "USD")}/${client.billingFrequency === "annual" ? "yr" : client.billingFrequency === "quarterly" ? "qtr" : "mo"}`
+                              : client.recurringSupportPackage}
                           </span>
                         </div>
                       )}
@@ -1311,25 +1370,51 @@ export default function BusinessSalesPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <FormField label="Monthly Retainer Package">
+            <FormField label="Monthly Retainer Package Name">
               <input
                 type="text"
-                placeholder="Business Care ($249/mo)"
+                placeholder="Business Care (£200/mo) or Care Retainer (฿8,500/mo)"
                 value={clientForm.recurringSupportPackage}
                 onChange={(e) => setClientForm({ ...clientForm, recurringSupportPackage: e.target.value })}
                 className="w-full p-2.5 rounded-xl border border-ink-subtle bg-background text-xs text-ink-main focus:outline-none"
               />
             </FormField>
 
-            <FormField label="Retainer Amount ($/mo)">
+            <FormField label="Retainer Amount">
               <input
                 type="number"
                 step="0.01"
-                placeholder="249"
+                placeholder="200"
                 value={clientForm.retainerAmount}
                 onChange={(e) => setClientForm({ ...clientForm, retainerAmount: e.target.value })}
                 className="w-full p-2.5 rounded-xl border border-ink-subtle bg-background text-xs font-mono text-ink-main focus:outline-none"
               />
+            </FormField>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <FormField label="Retainer Currency">
+              <select
+                value={clientForm.retainerCurrency}
+                onChange={(e) => setClientForm({ ...clientForm, retainerCurrency: e.target.value as CurrencyCode })}
+                className="w-full p-2.5 rounded-xl border border-ink-subtle bg-background text-xs text-ink-main focus:outline-none font-medium"
+              >
+                <option value="USD">USD ($ - US Dollar)</option>
+                <option value="GBP">GBP (£ - British Pound)</option>
+                <option value="THB">THB (฿ - Thai Baht)</option>
+              </select>
+            </FormField>
+
+            <FormField label="Billing Frequency">
+              <select
+                value={clientForm.billingFrequency}
+                onChange={(e) => setClientForm({ ...clientForm, billingFrequency: e.target.value as Client["billingFrequency"] })}
+                className="w-full p-2.5 rounded-xl border border-ink-subtle bg-background text-xs text-ink-main focus:outline-none font-medium"
+              >
+                <option value="monthly">Monthly</option>
+                <option value="quarterly">Quarterly (/3)</option>
+                <option value="annual">Annual (/12)</option>
+              </select>
             </FormField>
           </div>
 

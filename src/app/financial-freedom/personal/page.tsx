@@ -111,7 +111,7 @@ export default function PersonalFinancePage() {
     setEditingTransfer(trf);
     setTransferAmount(trf.originalAmount);
     setTransferCurrency(trf.originalCurrency);
-    setTransferManualRate("");
+    setTransferManualRate(trf.exchangeRateApplied || "");
     setTransferNotes(trf.notes || "");
     setTransferDate(trf.transferDate);
     setError(null);
@@ -380,7 +380,7 @@ export default function PersonalFinancePage() {
           <div>
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary mb-2">
               <span>Monthly Net</span>
-              <span className="font-mono text-[10px] bg-accent/20 text-accent-dark px-2 py-0.5 rounded-full font-bold">
+              <span className="font-mono text-[10px] bg-accent/20 text-accent-dark px-2 py-0.5 rounded-full font-bold shrink-0">
                 {summary.targetProgressPercent}% of Goal
               </span>
             </div>

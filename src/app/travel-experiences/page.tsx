@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { DataRepository } from "@/services/dataRepository";
+import { fxEngine } from "@/services/currencyEngine";
 import { Destination, CurrencyCode } from "@/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import {
@@ -170,8 +171,14 @@ export default function TravelExperiencesPage() {
   });
 
   const activeDestinations = destinations.filter((d) => !d.isArchived);
-  const totalBudgetUSD = activeDestinations.reduce((acc, d) => acc + d.estimatedTravelBudget, 0);
-  const totalSavedUSD = activeDestinations.reduce((acc, d) => acc + d.amountSaved, 0);
+  const totalBudgetUSD = activeDestinations.reduce((acc, d) => {
+    const conv = fxEngine.convertToUsdSync(d.estimatedTravelBudget, d.currency || "USD");
+    return acc + (conv ? conv.convertedAmount : d.estimatedTravelBudget);
+  }, 0);
+  const totalSavedUSD = activeDestinations.reduce((acc, d) => {
+    const conv = fxEngine.convertToUsdSync(d.amountSaved, d.currency || "USD");
+    return acc + (conv ? conv.convertedAmount : d.amountSaved);
+  }, 0);
   const totalRemainingUSD = Math.max(0, totalBudgetUSD - totalSavedUSD);
   const fundingPercent = totalBudgetUSD > 0 ? Math.round((totalSavedUSD / totalBudgetUSD) * 100) : 0;
 

@@ -90,6 +90,7 @@ export interface Client {
   paymentStatus: "current" | "pending" | "overdue";
   recurringSupportPackage?: string;
   retainerAmount?: number;
+  retainerCurrency?: CurrencyCode;
   billingFrequency?: "monthly" | "quarterly" | "annual";
   notes?: string;
   isArchived?: boolean;
