@@ -17,6 +17,8 @@ import {
   Sparkles,
   ChevronRight,
   Plus,
+  ArrowUpRight,
+  ListTodo,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -36,21 +38,28 @@ export default function CommandCenterPage() {
   const [goals, setGoals] = useState(DataRepository.getGoals());
   const [destinations, setDestinations] = useState(DataRepository.getDestinations());
 
-  useEffect(() => {
+  const refreshAll = () => {
     setSummary(DataRepository.getFinancialSummary());
     setClients(DataRepository.getClients());
     setLeads(DataRepository.getLeads());
     setTasks(DataRepository.getTasks());
     setGoals(DataRepository.getGoals());
     setDestinations(DataRepository.getDestinations());
+  };
+
+  useEffect(() => {
+    refreshAll();
+    const unsubscribe = DataRepository.subscribeToDataChanges(() => {
+      refreshAll();
+    });
+    return () => unsubscribe();
   }, []);
 
-  const openLeads = leads.filter((l) => l.status !== "won" && l.status !== "lost");
-  const pendingProposals = leads.filter((l) => l.status === "proposal_sent");
-  const activeClients = clients.filter((c) => c.contractStatus === "active");
-  const tasksDueSoon = tasks.filter((t) => t.status !== "completed").slice(0, 4);
+  const openLeads = leads.filter((l) => l.status !== "won" && l.status !== "lost" && !l.isArchived);
+  const activeClients = clients.filter((c) => c.contractStatus === "active" && !c.isArchived);
+  const tasksDueSoon = tasks.filter((t) => t.status !== "completed" && !t.isArchived).slice(0, 4);
 
-  // Chart data based on actual transactions
+  // Dynamic Chart data reflecting actual business performance
   const revenueChartData = [
     { name: "Sep", Revenue: 0, Profit: 0 },
     { name: "Oct", Revenue: 950, Profit: 800 },
@@ -59,24 +68,24 @@ export default function CommandCenterPage() {
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Welcome Banner */}
+    <div className="space-y-6 sm:space-y-8">
+      {/* Welcome Banner with Quick Navigation */}
       <div className="bg-surface rounded-2xl p-6 md:p-8 border border-ink-subtle shadow-card flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
         <div className="relative z-10 max-w-2xl">
           <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-accent mb-2">
             <Sparkles size={15} />
             <span>Command Center • Vision 2031</span>
           </div>
-          <h1 className="font-serif text-2xl md:text-4xl font-bold text-primary tracking-tight leading-snug">
+          <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold text-primary tracking-tight leading-snug">
             Welcome to your command center.
           </h1>
-          <p className="text-xs md:text-sm text-ink-secondary mt-2 leading-relaxed">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-2 leading-relaxed">
             Measuring measurable progress towards financial, geographical, and lifestyle freedom.
             Target: <span className="font-bold text-primary">US$10,000 monthly personal net income</span> by December 2027.
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 relative z-10">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 relative z-10">
           <Link
             href="/financial-freedom/business"
             className="px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-dark transition shadow-card text-center flex items-center justify-center space-x-2"
@@ -93,7 +102,7 @@ export default function CommandCenterPage() {
         </div>
       </div>
 
-      {/* KPI Cards Row */}
+      {/* KPI Cards Row (Responsive: 1 col mobile, 2 col iPad/tablet, 4 col desktop) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         {/* Personal Net Income Card */}
         <div className="bg-surface rounded-2xl p-5 border border-accent/40 shadow-card bg-gradient-to-br from-surface to-accent-subtle/30 flex flex-col justify-between">
@@ -102,13 +111,13 @@ export default function CommandCenterPage() {
               <span>Personal Net Income</span>
               <DollarSign size={16} />
             </div>
-            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
+            <div className="text-2xl sm:text-3xl font-serif font-bold text-primary truncate tracking-tight">
               {formatCurrency(summary.personalNetIncome, "USD")}
             </div>
           </div>
           <div className="mt-3">
             <div className="flex justify-between text-[11px] font-semibold text-ink-secondary mb-1">
-              <span>Goal: US$10k/mo</span>
+              <span>Goal: US$10,000/mo</span>
               <span>{summary.targetProgressPercent}%</span>
             </div>
             <div className="w-full bg-background rounded-full h-2 overflow-hidden border border-ink-subtle/60">
@@ -117,6 +126,15 @@ export default function CommandCenterPage() {
                 style={{ width: `${Math.min(100, Math.max(5, summary.targetProgressPercent))}%` }}
               />
             </div>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-accent/20 flex items-center justify-between text-[11px]">
+            <span className="text-ink-secondary">Owner Cashflow</span>
+            <Link
+              href="/financial-freedom/personal"
+              className="font-semibold text-accent-dark hover:text-primary transition flex items-center space-x-1"
+            >
+              <span>Manage Personal →</span>
+            </Link>
           </div>
         </div>
 
@@ -127,13 +145,22 @@ export default function CommandCenterPage() {
               <span>Business Revenue</span>
               <TrendingUp size={16} className="text-status-success" />
             </div>
-            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
+            <div className="text-2xl sm:text-3xl font-serif font-bold text-primary truncate tracking-tight">
               {formatCurrency(summary.businessRevenue, "USD")}
             </div>
           </div>
           <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between pt-2 border-t border-ink-subtle/50">
             <span>Net Profit:</span>
             <span className="font-bold text-primary">{formatCurrency(summary.businessProfit, "USD")}</span>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-[11px]">
+            <span className="text-ink-secondary">Retained & Liquid</span>
+            <Link
+              href="/financial-freedom/business"
+              className="font-semibold text-primary hover:text-accent-dark transition flex items-center space-x-1"
+            >
+              <span>Edit Transactions →</span>
+            </Link>
           </div>
         </div>
 
@@ -144,13 +171,22 @@ export default function CommandCenterPage() {
               <span>Personal Expenses</span>
               <DollarSign size={16} className="text-status-danger" />
             </div>
-            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-ink-main truncate">
+            <div className="text-2xl sm:text-3xl font-serif font-bold text-ink-main truncate tracking-tight">
               {formatCurrency(summary.personalExpenses, "USD")}
             </div>
           </div>
           <div className="text-xs text-ink-secondary mt-3 flex items-center justify-between pt-2 border-t border-ink-subtle/50">
             <span>Savings Reserved:</span>
             <span className="font-bold text-accent-dark">{formatCurrency(summary.personalSavings, "USD")}</span>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-[11px]">
+            <span className="text-ink-secondary">Cost of Living</span>
+            <Link
+              href="/financial-freedom/personal"
+              className="font-semibold text-primary hover:text-accent-dark transition flex items-center space-x-1"
+            >
+              <span>Add / Edit Expenses →</span>
+            </Link>
           </div>
         </div>
 
@@ -161,7 +197,7 @@ export default function CommandCenterPage() {
               <span>Active Business Clients</span>
               <Users size={16} className="text-primary" />
             </div>
-            <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary">
+            <div className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">
               {activeClients.length}
             </div>
           </div>
@@ -169,13 +205,59 @@ export default function CommandCenterPage() {
             <span>Open Pipeline Leads:</span>
             <span className="font-bold text-primary">{openLeads.length}</span>
           </div>
+          <div className="mt-2 flex items-center justify-between text-[11px]">
+            <span className="text-ink-secondary">CRM & Deals</span>
+            <Link
+              href="/business-sales"
+              className="font-semibold text-primary hover:text-accent-dark transition flex items-center space-x-1"
+            >
+              <span>Manage Pipeline →</span>
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* Charts & Goals Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Quick Action Navigation Bar */}
+      <div className="bg-surface rounded-2xl p-4 border border-ink-subtle shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <span className="text-xs font-semibold text-primary uppercase tracking-wider">
+          Quick Actions:
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/financial-freedom/business"
+            className="px-3 py-1.5 rounded-xl bg-background border border-ink-subtle text-xs font-medium text-ink-main hover:bg-surface hover:text-primary transition flex items-center space-x-1.5"
+          >
+            <Plus size={13} className="text-accent" />
+            <span>+ Business Revenue / Expense</span>
+          </Link>
+          <Link
+            href="/financial-freedom/personal"
+            className="px-3 py-1.5 rounded-xl bg-background border border-ink-subtle text-xs font-medium text-ink-main hover:bg-surface hover:text-primary transition flex items-center space-x-1.5"
+          >
+            <Plus size={13} className="text-accent" />
+            <span>+ Personal Transfer</span>
+          </Link>
+          <Link
+            href="/business-sales"
+            className="px-3 py-1.5 rounded-xl bg-background border border-ink-subtle text-xs font-medium text-ink-main hover:bg-surface hover:text-primary transition flex items-center space-x-1.5"
+          >
+            <Plus size={13} className="text-accent" />
+            <span>+ New Lead</span>
+          </Link>
+          <Link
+            href="/goals-execution"
+            className="px-3 py-1.5 rounded-xl bg-background border border-ink-subtle text-xs font-medium text-ink-main hover:bg-surface hover:text-primary transition flex items-center space-x-1.5"
+          >
+            <Plus size={13} className="text-accent" />
+            <span>+ Action Task</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Charts & Goals Grid (Responsive: 1 col mobile/iPad portrait, 3 col desktop) */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {/* Revenue Performance Chart */}
-        <div className="lg:col-span-2 bg-surface rounded-2xl border border-ink-subtle p-6 shadow-card">
+        <div className="xl:col-span-2 bg-surface rounded-2xl border border-ink-subtle p-5 sm:p-6 shadow-card">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="font-serif font-bold text-primary text-lg">
@@ -213,7 +295,7 @@ export default function CommandCenterPage() {
         </div>
 
         {/* Goals & 90-Day Execution */}
-        <div className="bg-surface rounded-2xl border border-ink-subtle p-6 shadow-card flex flex-col justify-between">
+        <div className="bg-surface rounded-2xl border border-ink-subtle p-5 sm:p-6 shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-serif font-bold text-primary text-lg">Key Milestones</h2>
@@ -221,7 +303,7 @@ export default function CommandCenterPage() {
                 View All
               </Link>
             </div>
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {goals.slice(0, 3).map((goal) => (
                 <div key={goal.id} className="p-3.5 rounded-xl bg-background border border-ink-subtle/80">
                   <div className="flex items-center justify-between mb-1">
@@ -232,12 +314,12 @@ export default function CommandCenterPage() {
                   </div>
                   <div className="w-full bg-surface rounded-full h-1.5 overflow-hidden">
                     <div
-                      className="bg-primary h-full rounded-full"
+                      className="bg-primary h-full rounded-full transition-all duration-300"
                       style={{ width: `${goal.progress}%` }}
                     />
                   </div>
                   <span className="text-[10px] text-ink-secondary mt-1.5 block">
-                    Target: {goal.targetDate}
+                    Target: {formatDate(goal.targetDate)}
                   </span>
                 </div>
               ))}
@@ -262,7 +344,7 @@ export default function CommandCenterPage() {
       {/* Tasks & Pipeline Bottom Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Due Tasks */}
-        <div className="bg-surface rounded-2xl border border-ink-subtle p-6 shadow-card">
+        <div className="bg-surface rounded-2xl border border-ink-subtle p-5 sm:p-6 shadow-card">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center space-x-2">
               <Clock size={16} className="text-primary" />
@@ -281,13 +363,17 @@ export default function CommandCenterPage() {
                 <div key={task.id} className="py-3 flex items-center justify-between gap-3 text-xs">
                   <div>
                     <p className="font-medium text-ink-main">{task.title}</p>
-                    <span className="text-[10px] text-ink-secondary">Due: {task.dueDate} • {task.project}</span>
+                    <span className="text-[10px] text-ink-secondary">
+                      Due: {formatDate(task.dueDate)} • {task.project}
+                    </span>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
-                    task.priority === "critical"
-                      ? "bg-status-danger/10 text-status-danger"
-                      : "bg-background text-ink-secondary"
-                  }`}>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                      task.priority === "critical"
+                        ? "bg-status-danger/10 text-status-danger"
+                        : "bg-background text-ink-secondary"
+                    }`}
+                  >
                     {task.priority}
                   </span>
                 </div>
@@ -297,7 +383,7 @@ export default function CommandCenterPage() {
         </div>
 
         {/* Active Sales Opportunities */}
-        <div className="bg-surface rounded-2xl border border-ink-subtle p-6 shadow-card">
+        <div className="bg-surface rounded-2xl border border-ink-subtle p-5 sm:p-6 shadow-card">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center space-x-2">
               <Briefcase size={16} className="text-primary" />

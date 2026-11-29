@@ -117,7 +117,7 @@ export function Sidebar() {
 
       {/* Main Persistent Sidebar (persistent on lg: 1024px+, drawer on iPad/Mobile) */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-surface border-r border-ink-subtle flex flex-col justify-between transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-72 lg:w-64 xl:w-72 bg-surface border-r border-ink-subtle flex flex-col justify-between transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           mobileMenuOpen ? "translate-x-0 shadow-elevated" : "-translate-x-full"
         }`}
       >

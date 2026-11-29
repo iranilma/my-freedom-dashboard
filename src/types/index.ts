@@ -23,6 +23,8 @@ export interface BusinessTransaction {
   convertedUsdAmount: number;
   exchangeRateSource: string;
   exchangeRateRetrievalDate: string;
+  isVoided?: boolean;
+  notes?: string;
 }
 
 export interface PersonalTransaction {
@@ -39,6 +41,8 @@ export interface PersonalTransaction {
   exchangeRateRetrievalDate: string;
   isInternalTransfer?: boolean;
   transferId?: string;
+  isVoided?: boolean;
+  notes?: string;
 }
 
 export interface InternalTransfer {
@@ -51,6 +55,7 @@ export interface InternalTransfer {
   exchangeRateApplied: number;
   convertedUsdAmount: number;
   notes?: string;
+  isCancelled?: boolean;
 }
 
 export interface Lead {
@@ -67,6 +72,7 @@ export interface Lead {
   status: "new_lead" | "researched" | "contacted" | "follow_up" | "discovery_call" | "proposal_sent" | "negotiation" | "won" | "lost";
   notes: string;
   nextFollowUpDate: string;
+  isArchived?: boolean;
 }
 
 export interface Client {
@@ -74,14 +80,19 @@ export interface Client {
   name: string;
   company: string;
   email: string;
+  country?: string;
   servicesPurchased: string;
   contractValue: number;
   currency: CurrencyCode;
   contractStartDate: string;
+  contractEndDate?: string;
   contractStatus: "active" | "paused" | "completed" | "cancelled";
   paymentStatus: "current" | "pending" | "overdue";
   recurringSupportPackage?: string;
+  retainerAmount?: number;
+  billingFrequency?: "monthly" | "quarterly" | "annual";
   notes?: string;
+  isArchived?: boolean;
 }
 
 export interface Proposal {
@@ -106,6 +117,15 @@ export interface ServicePackage {
   isActive: boolean;
 }
 
+export interface GoalMilestone {
+  id: string;
+  title: string;
+  targetDate: string;
+  isCompleted: boolean;
+  targetValue?: string;
+  completionDate?: string;
+}
+
 export interface Goal {
   id: string;
   title: string;
@@ -117,32 +137,51 @@ export interface Goal {
   status: "not_started" | "in_progress" | "completed" | "on_hold";
   progress: number; // 0-100
   priority: "low" | "medium" | "high" | "critical";
-  milestones?: { id: string; title: string; targetDate: string; isCompleted: boolean }[];
+  milestones?: GoalMilestone[];
+  isArchived?: boolean;
+}
+
+export interface SprintMonthPlan {
+  id: string;
+  monthName: string;
+  period: string; // e.g. "Month 1 • December 2026"
+  targetRange: string; // e.g. "US$1,000 – $1,500"
+  targetAmount: number; // 1500
+  focusDescription: string;
+  milestones: GoalMilestone[];
 }
 
 export interface Task {
   id: string;
   title: string;
   description?: string;
+  notes?: string;
   project?: string;
+  relatedModule?: string;
   dueDate: string;
   priority: "low" | "medium" | "high" | "critical";
   status: "not_started" | "in_progress" | "completed" | "on_hold";
   completionDate?: string;
+  isArchived?: boolean;
 }
 
 export interface Destination {
   id: string;
   country: string;
   city: string;
+  title?: string;
+  description?: string;
+  travelPurpose?: string;
   priority: "low" | "medium" | "high" | "critical";
   estimatedTravelBudget: number;
   actualCost: number;
   amountSaved: number;
   currency: CurrencyCode;
   plannedTravelDate: string;
+  plannedReturnDate?: string;
   status: "wishlist" | "planned" | "booked" | "completed";
   notes?: string;
+  isArchived?: boolean;
 }
 
 export interface HomeOption {
@@ -154,8 +193,11 @@ export interface HomeOption {
   estimatedMonthlyLivingCost: number;
   currency: CurrencyCode;
   preferredEnvironment: string;
+  housingPreferences?: string;
+  internetInfrastructure?: string;
   comparisonStatus: "top_choice" | "exploring" | "archived";
   notes?: string;
+  isArchived?: boolean;
 }
 
 export interface JournalEntry {
@@ -165,6 +207,7 @@ export interface JournalEntry {
   content: string;
   category: string;
   mood?: string;
+  tags?: string[];
 }
 
 export interface LifeReview {
@@ -177,4 +220,17 @@ export interface LifeReview {
   whatLearned: string;
   whatShouldChange: string;
   whatMattersMost: string;
+  isDraft?: boolean;
+}
+
+export interface UserPreferences {
+  fullName: string;
+  email: string;
+  reportingCurrency: CurrencyCode;
+  supportedCurrencies: CurrencyCode[];
+  fxPreference: string;
+  timezone: string;
+  dateFormat: string;
+  theme: string;
+  financialCategories: string[];
 }

@@ -38,10 +38,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-background">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-background lg:h-screen lg:overflow-hidden">
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 overflow-y-auto max-h-screen">
-        <div className="max-w-7xl mx-auto space-y-8">{children}</div>
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 lg:overflow-y-auto">
+        <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">{children}</div>
       </main>
     </div>
   );
