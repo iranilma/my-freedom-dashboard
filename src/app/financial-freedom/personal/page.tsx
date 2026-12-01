@@ -20,11 +20,21 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { RecordActionMenu } from "@/components/ui/RecordActionMenu";
 import { FormField } from "@/components/ui/FormField";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FinancialPeriodSelector } from "@/components/finance/FinancialPeriodSelector";
+import {
+  buildFinancialPeriodOptions,
+  calculatePersonalPeriodMetrics,
+  formatYearMonthLabel,
+  getCurrentYearMonth,
+  getStoredFinancePeriod,
+  matchesFinancialPeriod,
+  setStoredFinancePeriod,
+} from "@/services/financialPeriod";
 
 export default function PersonalFinancePage() {
-  const [summary, setSummary] = useState(DataRepository.getFinancialSummary());
   const [transactions, setTransactions] = useState<PersonalTransaction[]>([]);
   const [transfers, setTransfers] = useState<InternalTransfer[]>([]);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(getCurrentYearMonth);
 
   // Filtering
   const [searchQuery, setSearchQuery] = useState("");
@@ -65,15 +75,20 @@ export default function PersonalFinancePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setSelectedPeriod(getStoredFinancePeriod());
     refreshData();
     const unsubscribe = subscribeToDataChanges(refreshData);
     return () => unsubscribe();
   }, []);
 
   const refreshData = () => {
-    setSummary(DataRepository.getFinancialSummary());
     setTransactions(DataRepository.getPersonalTransactions(true));
     setTransfers(DataRepository.getTransfers(true));
+  };
+
+  const handlePeriodChange = (period: string) => {
+    setSelectedPeriod(period);
+    setStoredFinancePeriod(period);
   };
 
   const openCreateTxModal = () => {
@@ -89,7 +104,7 @@ export default function PersonalFinancePage() {
     setDescription(tx.description);
     setAmount(tx.originalAmount);
     setCurrency(tx.originalCurrency);
-    setManualRate(tx.exchangeRateSource === "user_override" ? tx.exchangeRateApplied : "");
+    setManualRate(tx.exchangeRateApplied || "");
     setDate(tx.transactionDate);
     setNotes(tx.notes || "");
     setError(null);
@@ -133,11 +148,32 @@ export default function PersonalFinancePage() {
 
     setSubmitting(true);
     try {
-      const conv = await fxEngine.convertToUsd(
-        Number(amount),
-        currency,
-        manualRate ? Number(manualRate) : undefined
-      );
+      let exchangeRateApplied: number;
+      let convertedAmount: number;
+      let exchangeRateSource: string;
+      let exchangeRateRetrievalDate: string;
+
+      const isSameCurrency = editingTx && editingTx.originalCurrency === currency;
+      const isRateUnchanged =
+        editingTx &&
+        (manualRate === "" || Number(manualRate) === editingTx.exchangeRateApplied);
+
+      if (editingTx && isSameCurrency && isRateUnchanged) {
+        exchangeRateApplied = editingTx.exchangeRateApplied;
+        convertedAmount = Number((Number(amount) * exchangeRateApplied).toFixed(2));
+        exchangeRateSource = editingTx.exchangeRateSource;
+        exchangeRateRetrievalDate = editingTx.exchangeRateRetrievalDate;
+      } else {
+        const conv = await fxEngine.convertToUsd(
+          Number(amount),
+          currency,
+          manualRate ? Number(manualRate) : undefined
+        );
+        exchangeRateApplied = conv.exchangeRateApplied;
+        convertedAmount = conv.convertedAmount;
+        exchangeRateSource = conv.source;
+        exchangeRateRetrievalDate = conv.retrievalDate;
+      }
 
       if (editingTx) {
         DataRepository.updatePersonalTransaction(editingTx.id, {
@@ -147,10 +183,10 @@ export default function PersonalFinancePage() {
           description: description.trim(),
           originalAmount: Number(amount),
           originalCurrency: currency,
-          exchangeRateApplied: conv.exchangeRateApplied,
-          convertedUsdAmount: conv.convertedAmount,
-          exchangeRateSource: conv.source,
-          exchangeRateRetrievalDate: conv.retrievalDate,
+          exchangeRateApplied,
+          convertedUsdAmount: convertedAmount,
+          exchangeRateSource,
+          exchangeRateRetrievalDate,
           notes: notes.trim(),
         });
       } else {
@@ -162,10 +198,10 @@ export default function PersonalFinancePage() {
           description: description.trim(),
           originalAmount: Number(amount),
           originalCurrency: currency,
-          exchangeRateApplied: conv.exchangeRateApplied,
-          convertedUsdAmount: conv.convertedAmount,
-          exchangeRateSource: conv.source,
-          exchangeRateRetrievalDate: conv.retrievalDate,
+          exchangeRateApplied,
+          convertedUsdAmount: convertedAmount,
+          exchangeRateSource,
+          exchangeRateRetrievalDate,
           notes: notes.trim(),
           isVoided: false,
         };
@@ -272,13 +308,31 @@ export default function PersonalFinancePage() {
     setError(null);
   };
 
+  const periodOptions = useMemo(() => {
+    const allDates = [
+      ...transactions.map((t) => t.transactionDate),
+      ...transfers.map((trf) => trf.transferDate),
+    ];
+    return buildFinancialPeriodOptions(allDates);
+  }, [transactions, transfers]);
+
+  const periodMetrics = useMemo(
+    () => calculatePersonalPeriodMetrics(transactions, transfers, selectedPeriod),
+    [transactions, transfers, selectedPeriod]
+  );
+
+  const filteredTransfers = useMemo(() => {
+    return transfers.filter((trf) => matchesFinancialPeriod(trf.transferDate, selectedPeriod));
+  }, [transfers, selectedPeriod]);
+
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx) => {
+      const matchesPeriod = matchesFinancialPeriod(tx.transactionDate, selectedPeriod);
       const matchesSearch = tx.description.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesType = txTypeFilter === "all" || tx.type === txTypeFilter;
-      return matchesSearch && matchesType;
+      return matchesPeriod && matchesSearch && matchesType;
     });
-  }, [transactions, searchQuery, txTypeFilter]);
+  }, [transactions, selectedPeriod, searchQuery, txTypeFilter]);
 
   return (
     <div className="space-y-8">
@@ -315,6 +369,13 @@ export default function PersonalFinancePage() {
         </div>
       </div>
 
+      {/* Monthly Period Selector */}
+      <FinancialPeriodSelector
+        selectedPeriod={selectedPeriod}
+        onChange={handlePeriodChange}
+        options={periodOptions}
+      />
+
       {/* Accounting Rule Callout */}
       <div className="p-4 rounded-2xl bg-surface border border-accent/30 shadow-card flex items-start space-x-3.5">
         <Shield size={20} className="text-accent flex-shrink-0 mt-0.5" />
@@ -338,11 +399,11 @@ export default function PersonalFinancePage() {
               <Wallet size={16} className="text-status-success" />
             </div>
             <div className="text-xl sm:text-2xl font-serif font-bold text-status-success truncate">
-              {formatCurrency(summary.personalIncome, "USD")}
+              {formatCurrency(periodMetrics.personalIncome, "USD")}
             </div>
           </div>
           <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
-            {formatCurrency(summary.totalTransferredToPersonal, "USD")} from business draw
+            {formatCurrency(periodMetrics.totalTransferredToPersonal, "USD")} from business draw ({formatYearMonthLabel(selectedPeriod)})
           </div>
         </div>
 
@@ -353,7 +414,7 @@ export default function PersonalFinancePage() {
               <TrendingDown size={16} className="text-status-danger" />
             </div>
             <div className="text-xl sm:text-2xl font-serif font-bold text-ink-main truncate">
-              {formatCurrency(summary.personalExpenses, "USD")}
+              {formatCurrency(periodMetrics.livingExpenses, "USD")}
             </div>
           </div>
           <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
@@ -368,11 +429,11 @@ export default function PersonalFinancePage() {
               <PiggyBank size={16} className="text-accent" />
             </div>
             <div className="text-xl sm:text-2xl font-serif font-bold text-primary truncate">
-              {formatCurrency(summary.personalSavings, "USD")}
+              {formatCurrency(periodMetrics.savingsReserves, "USD")}
             </div>
           </div>
           <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
-            Dedicated travel & emergency runway
+            Dedicated travel & emergency runway (non-income)
           </div>
         </div>
 
@@ -381,11 +442,11 @@ export default function PersonalFinancePage() {
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary mb-2">
               <span>Monthly Net</span>
               <span className="font-mono text-[10px] bg-accent/20 text-accent-dark px-2 py-0.5 rounded-full font-bold shrink-0">
-                {summary.targetProgressPercent}% of Goal
+                {periodMetrics.targetProgressPercent}% of Goal
               </span>
             </div>
             <div className="text-xl sm:text-2xl font-serif font-bold text-primary truncate">
-              {formatCurrency(summary.personalNetIncome, "USD")}
+              {formatCurrency(periodMetrics.monthlyNet, "USD")}
             </div>
           </div>
           <div className="text-[11px] text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
@@ -411,10 +472,10 @@ export default function PersonalFinancePage() {
           </button>
         </div>
 
-        {transfers.length === 0 ? (
+        {filteredTransfers.length === 0 ? (
           <EmptyState
-            title="No Internal Transfers Recorded"
-            description="Record an owner draw to transfer business profit into your personal checking account."
+            title="No Internal Transfers in Selected Period"
+            description="No business-to-personal transfers match the selected reporting period."
             actionLabel="Transfer from Business"
             onAction={openCreateTransferModal}
           />
@@ -428,12 +489,13 @@ export default function PersonalFinancePage() {
                   <th className="py-3 px-4">Destination</th>
                   <th className="py-3 px-4">Notes</th>
                   <th className="py-3 px-4 text-right">Original Amount</th>
+                  <th className="py-3 px-4 text-right">FX Rate</th>
                   <th className="py-3 px-4 text-right">USD Transferred</th>
                   <th className="py-3 px-4 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-subtle/60 text-ink-main">
-                {transfers.map((trf) => (
+                {filteredTransfers.map((trf) => (
                   <tr
                     key={trf.id}
                     className={`hover:bg-background/50 transition ${
@@ -461,6 +523,11 @@ export default function PersonalFinancePage() {
                     </td>
                     <td className="py-3.5 px-4 text-right font-medium whitespace-nowrap">
                       {formatCurrency(trf.originalAmount, trf.originalCurrency)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono text-[11px] text-ink-secondary whitespace-nowrap">
+                      {trf.exchangeRateApplied === 1.0
+                        ? "1.0000"
+                        : trf.exchangeRateApplied.toFixed(4)}
                     </td>
                     <td className="py-3.5 px-4 text-right font-bold text-primary whitespace-nowrap">
                       {formatCurrency(trf.convertedUsdAmount, "USD")}
@@ -515,82 +582,91 @@ export default function PersonalFinancePage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-background/80 text-ink-secondary font-semibold uppercase tracking-wider border-b border-ink-subtle">
-              <tr>
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Description</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4 text-right">Original</th>
-                <th className="py-3 px-4 text-right">FX Applied</th>
-                <th className="py-3 px-4 text-right">Reported (USD)</th>
-                <th className="py-3 px-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-subtle/60 text-ink-main">
-              {filteredTransactions.map((tx) => (
-                <tr
-                  key={tx.id}
-                  className={`hover:bg-background/50 transition ${
-                    tx.isVoided ? "opacity-45 bg-background/30 line-through" : ""
-                  }`}
-                >
-                  <td className="py-3.5 px-4 font-mono text-[11px] text-ink-secondary whitespace-nowrap">
-                    {formatDate(tx.transactionDate)}
-                  </td>
-                  <td className="py-3.5 px-4 font-medium">
-                    <div className="flex items-center space-x-1.5">
-                      <span>{tx.description}</span>
-                      {tx.isInternalTransfer && (
-                        <span className="no-underline px-1.5 py-0.5 rounded text-[9px] bg-accent-subtle text-accent-dark font-semibold border border-accent/30">
-                          Transfer
-                        </span>
-                      )}
-                      {tx.isVoided && (
-                        <span className="no-underline px-1.5 py-0.5 rounded text-[9px] bg-status-danger/10 text-status-danger font-bold uppercase border border-status-danger/25">
-                          Voided
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-background border border-ink-subtle capitalize">
-                      {tx.category.replace(/_/g, " ")}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-right font-medium whitespace-nowrap">
-                    {formatCurrency(tx.originalAmount, tx.originalCurrency)}
-                  </td>
-                  <td className="py-3.5 px-4 text-right font-mono text-[11px] text-ink-secondary whitespace-nowrap">
-                    {tx.exchangeRateApplied === 1.0
-                      ? "1.0000"
-                      : `${tx.exchangeRateApplied.toFixed(4)}`}
-                  </td>
-                  <td
-                    className={`py-3.5 px-4 text-right font-bold whitespace-nowrap ${
-                      tx.type === "income"
-                        ? "text-status-success"
-                        : tx.type === "savings_deposit"
-                        ? "text-accent"
-                        : "text-status-danger"
+        {filteredTransactions.length === 0 ? (
+          <EmptyState
+            title="No Personal Records in Selected Period"
+            description="No personal income, expenses, or savings deposits match the selected reporting period and filters."
+            actionLabel="Add Personal Record"
+            onAction={openCreateTxModal}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-background/80 text-ink-secondary font-semibold uppercase tracking-wider border-b border-ink-subtle">
+                <tr>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Description</th>
+                  <th className="py-3 px-4">Category</th>
+                  <th className="py-3 px-4 text-right">Original</th>
+                  <th className="py-3 px-4 text-right">FX Applied</th>
+                  <th className="py-3 px-4 text-right">Reported (USD)</th>
+                  <th className="py-3 px-4 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink-subtle/60 text-ink-main">
+                {filteredTransactions.map((tx) => (
+                  <tr
+                    key={tx.id}
+                    className={`hover:bg-background/50 transition ${
+                      tx.isVoided ? "opacity-45 bg-background/30 line-through" : ""
                     }`}
                   >
-                    {tx.type === "income" ? "+" : "-"}
-                    {formatCurrency(tx.convertedUsdAmount, "USD")}
-                  </td>
-                  <td className="py-3.5 px-4 text-center">
-                    <RecordActionMenu
-                      onEdit={() => openEditTxModal(tx)}
-                      onVoid={!tx.isVoided ? () => setVoidTxTarget(tx) : undefined}
-                      onDelete={() => setDeleteTxTarget(tx)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    <td className="py-3.5 px-4 font-mono text-[11px] text-ink-secondary whitespace-nowrap">
+                      {formatDate(tx.transactionDate)}
+                    </td>
+                    <td className="py-3.5 px-4 font-medium">
+                      <div className="flex items-center space-x-1.5">
+                        <span>{tx.description}</span>
+                        {tx.isInternalTransfer && (
+                          <span className="no-underline px-1.5 py-0.5 rounded text-[9px] bg-accent-subtle text-accent-dark font-semibold border border-accent/30">
+                            Transfer
+                          </span>
+                        )}
+                        {tx.isVoided && (
+                          <span className="no-underline px-1.5 py-0.5 rounded text-[9px] bg-status-danger/10 text-status-danger font-bold uppercase border border-status-danger/25">
+                            Voided
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-background border border-ink-subtle capitalize">
+                        {tx.category.replace(/_/g, " ")}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-medium whitespace-nowrap">
+                      {formatCurrency(tx.originalAmount, tx.originalCurrency)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono text-[11px] text-ink-secondary whitespace-nowrap">
+                      {tx.exchangeRateApplied === 1.0
+                        ? "1.0000"
+                        : `${tx.exchangeRateApplied.toFixed(4)}`}
+                    </td>
+                    <td
+                      className={`py-3.5 px-4 text-right font-bold whitespace-nowrap ${
+                        tx.type === "income"
+                          ? "text-status-success"
+                          : tx.type === "savings_deposit"
+                          ? "text-accent"
+                          : "text-status-danger"
+                      }`}
+                    >
+                      {tx.type === "income" ? "+" : "-"}
+                      {formatCurrency(tx.convertedUsdAmount, "USD")}
+                    </td>
+                    <td className="py-3.5 px-4 text-center">
+                      <RecordActionMenu
+                        onEdit={() => openEditTxModal(tx)}
+                        onVoid={!tx.isVoided ? () => setVoidTxTarget(tx) : undefined}
+                        onDelete={() => setDeleteTxTarget(tx)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Record / Edit Personal Tx Modal */}

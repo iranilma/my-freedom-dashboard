@@ -21,10 +21,20 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { RecordActionMenu } from "@/components/ui/RecordActionMenu";
 import { FormField } from "@/components/ui/FormField";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FinancialPeriodSelector } from "@/components/finance/FinancialPeriodSelector";
+import {
+  buildFinancialPeriodOptions,
+  calculateBusinessPeriodMetrics,
+  formatYearMonthLabel,
+  getCurrentYearMonth,
+  getStoredFinancePeriod,
+  matchesFinancialPeriod,
+  setStoredFinancePeriod,
+} from "@/services/financialPeriod";
 
 export default function BusinessFinancePage() {
-  const [summary, setSummary] = useState(DataRepository.getFinancialSummary());
   const [transactions, setTransactions] = useState<BusinessTransaction[]>([]);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(getCurrentYearMonth);
 
   // Filtering State
   const [searchQuery, setSearchQuery] = useState("");
@@ -54,14 +64,19 @@ export default function BusinessFinancePage() {
   const [deleteTarget, setDeleteTarget] = useState<BusinessTransaction | null>(null);
 
   useEffect(() => {
+    setSelectedPeriod(getStoredFinancePeriod());
     refreshData();
     const unsubscribe = subscribeToDataChanges(refreshData);
     return () => unsubscribe();
   }, []);
 
   const refreshData = () => {
-    setSummary(DataRepository.getFinancialSummary());
     setTransactions(DataRepository.getBusinessTransactions(true));
+  };
+
+  const handlePeriodChange = (period: string) => {
+    setSelectedPeriod(period);
+    setStoredFinancePeriod(period);
   };
 
   const openCreateModal = () => {
@@ -78,7 +93,7 @@ export default function BusinessFinancePage() {
     setClientName(tx.clientName || "");
     setAmount(tx.originalAmount);
     setCurrency(tx.originalCurrency);
-    setManualRate(tx.exchangeRateSource === "user_override" ? tx.exchangeRateApplied : "");
+    setManualRate(tx.exchangeRateApplied || "");
     setDate(tx.transactionDate);
     setNotes(tx.notes || "");
     setError(null);
@@ -100,11 +115,33 @@ export default function BusinessFinancePage() {
 
     setSubmitting(true);
     try {
-      const conv = await fxEngine.convertToUsd(
-        Number(amount),
-        currency,
-        manualRate ? Number(manualRate) : undefined
-      );
+      let exchangeRateApplied: number;
+      let convertedAmount: number;
+      let exchangeRateSource: string;
+      let exchangeRateRetrievalDate: string;
+
+      // Preserve historical FX rate when editing in the same currency without overriding the rate
+      const isSameCurrency = editingTx && editingTx.originalCurrency === currency;
+      const isRateUnchanged =
+        editingTx &&
+        (manualRate === "" || Number(manualRate) === editingTx.exchangeRateApplied);
+
+      if (editingTx && isSameCurrency && isRateUnchanged) {
+        exchangeRateApplied = editingTx.exchangeRateApplied;
+        convertedAmount = Number((Number(amount) * exchangeRateApplied).toFixed(2));
+        exchangeRateSource = editingTx.exchangeRateSource;
+        exchangeRateRetrievalDate = editingTx.exchangeRateRetrievalDate;
+      } else {
+        const conv = await fxEngine.convertToUsd(
+          Number(amount),
+          currency,
+          manualRate ? Number(manualRate) : undefined
+        );
+        exchangeRateApplied = conv.exchangeRateApplied;
+        convertedAmount = conv.convertedAmount;
+        exchangeRateSource = conv.source;
+        exchangeRateRetrievalDate = conv.retrievalDate;
+      }
 
       if (editingTx) {
         DataRepository.updateBusinessTransaction(editingTx.id, {
@@ -115,10 +152,10 @@ export default function BusinessFinancePage() {
           clientName: clientName.trim() || undefined,
           originalAmount: Number(amount),
           originalCurrency: currency,
-          exchangeRateApplied: conv.exchangeRateApplied,
-          convertedUsdAmount: conv.convertedAmount,
-          exchangeRateSource: conv.source,
-          exchangeRateRetrievalDate: conv.retrievalDate,
+          exchangeRateApplied,
+          convertedUsdAmount: convertedAmount,
+          exchangeRateSource,
+          exchangeRateRetrievalDate,
           notes: notes.trim(),
         });
       } else {
@@ -131,10 +168,10 @@ export default function BusinessFinancePage() {
           clientName: clientName.trim() || undefined,
           originalAmount: Number(amount),
           originalCurrency: currency,
-          exchangeRateApplied: conv.exchangeRateApplied,
-          convertedUsdAmount: conv.convertedAmount,
-          exchangeRateSource: conv.source,
-          exchangeRateRetrievalDate: conv.retrievalDate,
+          exchangeRateApplied,
+          convertedUsdAmount: convertedAmount,
+          exchangeRateSource,
+          exchangeRateRetrievalDate,
           notes: notes.trim(),
           isVoided: false,
         };
@@ -177,18 +214,29 @@ export default function BusinessFinancePage() {
     setError(null);
   };
 
+  const periodOptions = useMemo(
+    () => buildFinancialPeriodOptions(transactions.map((t) => t.transactionDate)),
+    [transactions]
+  );
+
+  const periodMetrics = useMemo(
+    () => calculateBusinessPeriodMetrics(transactions, selectedPeriod),
+    [transactions, selectedPeriod]
+  );
+
   // Filtered List
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx) => {
+      const matchesPeriod = matchesFinancialPeriod(tx.transactionDate, selectedPeriod);
       const matchesSearch =
         tx.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (tx.clientName && tx.clientName.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesType = typeFilter === "all" || tx.type === typeFilter;
       const matchesCat = categoryFilter === "all" || tx.category === categoryFilter;
       const matchesCurr = currencyFilter === "all" || tx.originalCurrency === currencyFilter;
-      return matchesSearch && matchesType && matchesCat && matchesCurr;
+      return matchesPeriod && matchesSearch && matchesType && matchesCat && matchesCurr;
     });
-  }, [transactions, searchQuery, typeFilter, categoryFilter, currencyFilter]);
+  }, [transactions, selectedPeriod, searchQuery, typeFilter, categoryFilter, currencyFilter]);
 
   return (
     <div className="space-y-8">
@@ -216,6 +264,13 @@ export default function BusinessFinancePage() {
         </button>
       </div>
 
+      {/* Monthly Period Selector */}
+      <FinancialPeriodSelector
+        selectedPeriod={selectedPeriod}
+        onChange={handlePeriodChange}
+        options={periodOptions}
+      />
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-ink-subtle shadow-card flex flex-col justify-between">
@@ -225,11 +280,11 @@ export default function BusinessFinancePage() {
               <TrendingUp size={16} className="text-status-success" />
             </div>
             <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
-              {formatCurrency(summary.businessRevenue, "USD")}
+              {formatCurrency(periodMetrics.grossRevenue, "USD")}
             </div>
           </div>
           <div className="text-xs text-ink-secondary mt-2 flex items-center space-x-1 pt-2 border-t border-ink-subtle/50">
-            <span>Aggregated across USD, GBP, THB (excl. voided)</span>
+            <span>{formatYearMonthLabel(selectedPeriod)} • Converted per tx FX</span>
           </div>
         </div>
 
@@ -240,7 +295,7 @@ export default function BusinessFinancePage() {
               <TrendingDown size={16} className="text-status-danger" />
             </div>
             <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-ink-main truncate">
-              {formatCurrency(summary.businessExpenses, "USD")}
+              {formatCurrency(periodMetrics.operatingExpenses, "USD")}
             </div>
           </div>
           <div className="text-xs text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
@@ -255,7 +310,7 @@ export default function BusinessFinancePage() {
               <DollarSign size={16} className="text-accent" />
             </div>
             <div className="text-xl sm:text-2xl md:text-3xl font-serif font-bold text-primary truncate">
-              {formatCurrency(summary.businessProfit, "USD")}
+              {formatCurrency(periodMetrics.netProfit, "USD")}
             </div>
           </div>
           <div className="text-xs text-ink-secondary mt-2 pt-2 border-t border-ink-subtle/50">
