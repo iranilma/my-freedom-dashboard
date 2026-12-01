@@ -717,27 +717,192 @@ export const DataRepository = {
   },
 
   // ==========================================
-  // LIFE REVIEWS (CRUD)
+  // LIFE REVIEWS (CRUD + SUPABASE SYNC)
   // ==========================================
   getLifeReviews(): LifeReview[] {
-    return getStoredData().lifeReviews;
+    const reviews = getStoredData().lifeReviews;
+    return [...reviews].sort((a, b) => {
+      const scoreA = a.periodYear * 12 + a.periodMonth;
+      const scoreB = b.periodYear * 12 + b.periodMonth;
+      return scoreB - scoreA;
+    });
   },
-  saveLifeReview(review: LifeReview) {
+  saveLifeReview(review: LifeReview): LifeReview {
     const store = getStoredData();
+    const nowIso = new Date().toISOString();
     const existingIndex = store.lifeReviews.findIndex(
       (r) => r.periodMonth === review.periodMonth && r.periodYear === review.periodYear
     );
+    let savedReview: LifeReview;
     if (existingIndex >= 0) {
-      store.lifeReviews[existingIndex] = review;
+      const existing = store.lifeReviews[existingIndex];
+      savedReview = {
+        ...existing,
+        ...review,
+        id: existing.id || review.id,
+        createdAt: existing.createdAt || review.createdAt || nowIso,
+        updatedAt: review.updatedAt || nowIso,
+      };
+      store.lifeReviews[existingIndex] = savedReview;
     } else {
-      store.lifeReviews.unshift(review);
+      savedReview = {
+        ...review,
+        createdAt: review.createdAt || nowIso,
+        updatedAt: review.updatedAt || nowIso,
+      };
+      store.lifeReviews.unshift(savedReview);
     }
     saveStoredData(store);
+    return savedReview;
   },
   deleteLifeReview(id: string) {
     const store = getStoredData();
     store.lifeReviews = store.lifeReviews.filter((r) => r.id !== id);
     saveStoredData(store);
+  },
+  async syncLifeReviewsFromSupabase(): Promise<{ synced: boolean; error?: string }> {
+    if (isDemoMode) return { synced: false };
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return { synced: false };
+
+      const { data, error } = await supabase
+        .from("life_reviews")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("period_year", { ascending: false })
+        .order("period_month", { ascending: false });
+
+      if (error) {
+        return { synced: false, error: error.message };
+      }
+
+      if (data && data.length > 0) {
+        const store = getStoredData();
+        const remoteMap = new Map<string, LifeReview>();
+
+        for (const row of data) {
+          const key = `${row.period_year}-${row.period_month}`;
+          remoteMap.set(key, {
+            id: row.id,
+            periodMonth: row.period_month,
+            periodYear: row.period_year,
+            whatWentWell: row.what_went_well || "",
+            whatAccomplished: row.what_accomplished || "",
+            whatChallenged: row.what_challenged || "",
+            whatLearned: row.what_learned || "",
+            whatShouldChange: row.what_should_change || "",
+            whatMattersMost: row.what_matters_most || "",
+            createdAt: row.created_at,
+            updatedAt: row.updated_at,
+          });
+        }
+
+        // Preserve any local-only reviews (e.g., created offline or prior to sync)
+        for (const localRev of store.lifeReviews) {
+          const key = `${localRev.periodYear}-${localRev.periodMonth}`;
+          if (!remoteMap.has(key)) {
+            remoteMap.set(key, localRev);
+          }
+        }
+
+        store.lifeReviews = Array.from(remoteMap.values()).sort((a, b) => {
+          return b.periodYear * 12 + b.periodMonth - (a.periodYear * 12 + a.periodMonth);
+        });
+        saveStoredData(store);
+      }
+
+      return { synced: true };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to sync reviews";
+      return { synced: false, error: message };
+    }
+  },
+  async saveLifeReviewToSupabase(
+    review: LifeReview
+  ): Promise<{ saved: LifeReview; synced: boolean; error?: string }> {
+    const localSaved = this.saveLifeReview(review);
+
+    if (isDemoMode) {
+      return { saved: localSaved, synced: false };
+    }
+
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        return { saved: localSaved, synced: false };
+      }
+
+      const payload = {
+        user_id: user.id,
+        period_month: localSaved.periodMonth,
+        period_year: localSaved.periodYear,
+        what_went_well: localSaved.whatWentWell,
+        what_accomplished: localSaved.whatAccomplished,
+        what_challenged: localSaved.whatChallenged,
+        what_learned: localSaved.whatLearned,
+        what_should_change: localSaved.whatShouldChange,
+        what_matters_most: localSaved.whatMattersMost,
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data, error } = await supabase
+        .from("life_reviews")
+        .upsert(payload, { onConflict: "user_id,period_month,period_year" })
+        .select()
+        .single();
+
+      if (error) {
+        return { saved: localSaved, synced: false, error: error.message };
+      }
+
+      if (data) {
+        const syncedReview: LifeReview = {
+          ...localSaved,
+          id: data.id,
+          createdAt: data.created_at,
+          updatedAt: data.updated_at,
+        };
+        this.saveLifeReview(syncedReview);
+        return { saved: syncedReview, synced: true };
+      }
+
+      return { saved: localSaved, synced: true };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to save to Supabase";
+      return { saved: localSaved, synced: false, error: message };
+    }
+  },
+  async deleteLifeReviewFromSupabase(review: LifeReview): Promise<{ synced: boolean; error?: string }> {
+    this.deleteLifeReview(review.id);
+
+    if (isDemoMode) return { synced: false };
+
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return { synced: false };
+
+      const { error } = await supabase
+        .from("life_reviews")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("period_month", review.periodMonth)
+        .eq("period_year", review.periodYear);
+
+      if (error) {
+        return { synced: false, error: error.message };
+      }
+      return { synced: true };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to delete from Supabase";
+      return { synced: false, error: message };
+    }
   },
 
   // ==========================================

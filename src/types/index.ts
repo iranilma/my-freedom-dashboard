@@ -222,6 +222,8 @@ export interface LifeReview {
   whatShouldChange: string;
   whatMattersMost: string;
   isDraft?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface UserPreferences {
